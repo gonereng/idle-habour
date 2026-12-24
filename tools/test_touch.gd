@@ -68,7 +68,7 @@ func _run() -> void:
 	check(main.ui.open_id == "fish", "tap opens the fisher's hut")
 	await tap(button("+1 level").get_global_rect().get_center())
 	check(main.sim.s.goods.fish.lv == 2, "tap on the button buys a level")
-	check(main.sound.last_played == "buy" and main.sound._sea.playing, "buying makes its own sound over the ambience")
+	check(main.sound._last.has("buy") and main.sound._sea.playing, "buying makes its own sound over the ambience")
 	var cam: Vector2 = main.cam
 	await tap(button("+1 level").get_global_rect().position + Vector2(-60, 5))
 	check(main.ui.open_id == "fish" and main.cam == cam, "taps on the sheet do not reach the map")

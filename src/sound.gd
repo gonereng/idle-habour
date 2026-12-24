@@ -17,7 +17,6 @@ var _wait := 0.6
 var _tap := false
 var _busy := false                      # another sound was asked for in this frame
 var _last := {}
-var last_played := ""                   # for tests
 
 
 func _ready() -> void:
@@ -65,7 +64,6 @@ func play(id: String, db := 0.0) -> void:
 	if now - _last.get(id, -1000) < (60 if id in ["tap", "buy"] else 350):
 		return
 	_last[id] = now
-	last_played = id
 	var free: AudioStreamPlayer = _voices[0]
 	for p in _voices:
 		if not p.playing:
