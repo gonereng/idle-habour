@@ -68,6 +68,7 @@ func _run() -> void:
 	check(main.ui.open_id == "fish", "tap opens the fisher's hut")
 	await tap(button("+1 level").get_global_rect().get_center())
 	check(main.sim.s.goods.fish.lv == 2, "tap on the button buys a level")
+	check(main.sound.last_played == "buy" and main.sound._sea.playing, "buying makes its own sound over the ambience")
 	var cam: Vector2 = main.cam
 	await tap(button("+1 level").get_global_rect().position + Vector2(-60, 5))
 	check(main.ui.open_id == "fish" and main.cam == cam, "taps on the sheet do not reach the map")
@@ -83,6 +84,15 @@ func _run() -> void:
 		await process_frame
 	await touch(from + Vector2(0, -100), false)
 	check(main.cam.y > cam.y + 40 and main.ui.open_id == "", "dragging moves the map and opens nothing")
+	check(main.sound._music.playing, "music plays")
+	main.ui.settings()
+	await create_timer(.2).timeout
+	var bar: HSlider = main.ui.find_children("*", "HSlider", true, false)[0]
+	await tap(bar.get_global_rect().position + Vector2(2, bar.size.y / 2))
+	check(main.sim.s.music < .1 and AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "the slider mutes the music")
+	var shot := root.get_texture().get_image()
+	shot.save_png("user://settings.png")
+	main.ui.back()
 	main.cam = Vector2(100, 120)
 	for i in 60:
 		if main.sim.ship_ready(0):
@@ -105,7 +115,7 @@ func _run() -> void:
 	f.store_string(JSON.stringify(d))
 	f.close()
 	await start()
-	check(main.sim.s.goods.fish.lv == level and main.sim.s.books == 1, "the save survives a restart")
+	check(main.sim.s.goods.fish.lv == level and main.sim.s.books == 1 and main.sim.s.music < .1, "the save survives a restart")
 	check(main.ui._dialogs.is_empty(), "welcome back waits for the title screen")
 	main.Txt.setup("en")
 	main.ui.show_title(true)

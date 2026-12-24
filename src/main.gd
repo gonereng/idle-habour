@@ -7,6 +7,7 @@ const Pen = preload("res://src/pen.gd")
 const Txt = preload("res://src/txt.gd")
 const Ui = preload("res://src/ui.gd")
 const Ads = preload("res://src/ads.gd")
+const Sound = preload("res://src/sound.gd")
 const Overlay = preload("res://src/overlay.gd")
 const SAVE := "user://harbour.json"
 const STEP := 0.05
@@ -18,6 +19,7 @@ var map: Node2D
 var ui
 var ads
 var overlay
+var sound
 var cam := Vector2(15, 140)
 var zoom := 1.4
 var started := false             # false while the title screen is shown
@@ -63,13 +65,20 @@ func _ready() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(overlay)
 	layer.add_child(ui)
+	sound = Sound.new()
+	sound.main = self
+	add_child(sound)
 	ads = Ads.new()
 	ads.ui = ui
 	add_child(ads)
 	sim.sold.connect(func(_g, c): overlay.pop("ware", "+" + Txt.num(maxf(1, c))))
-	sim.researched.connect(func(id): overlay.pop("scholar", Txt.t("res_done", [Txt.t("r_" + id)]), true))
+	sim.researched.connect(func(id):
+		overlay.pop("scholar", Txt.t("res_done", [Txt.t("r_" + id)]), true)
+		effect("research"))
+	sim.ship_docked.connect(func(_i): effect("ship_in", _ship_db()))
 	sim.ship_loaded.connect(func(i, c, books):
-		overlay.pop("ship%d" % i, "+" + Txt.num(c) + (" " + Txt.t("and_book") if books else ""), true))
+		overlay.pop("ship%d" % i, "+" + Txt.num(c) + (" " + Txt.t("and_book") if books else ""), true)
+		effect("ship_out", _ship_db()))
 	overlay.visible = false
 	cam = Vector2(60, 95)
 	zoom = 1.15
@@ -82,6 +91,24 @@ func _ready() -> void:
 		_come_back(gap)
 	elif sim.s.offer >= 1:
 		_welcome({"sec": 0.0, "capped": false, "books": 0, "done": ""})
+
+
+## Sounds of the town stay silent behind the title screen.
+func effect(id: String, db := 0.0) -> void:
+	if started:
+		sound.play(id, db)
+
+
+## Ships that load themselves come all the time, so they are much quieter.
+func _ship_db() -> float:
+	return -11.0 if sim.has("master") else -2.0
+
+
+## 0 = the middle of the screen is far inland, 1 = out at sea.
+func sea_share() -> float:
+	var x := (cam.x / 32.0 + cam.y / 16.0) / 2.0
+	var y := (cam.y / 16.0 - cam.x / 32.0) / 2.0
+	return smoothstep(-6.0, 1.5, x - Map.coast(y))
 
 
 func today() -> String:
@@ -113,6 +140,7 @@ func _process(dt: float) -> void:
 	if sim.stage() != _stage:
 		if sim.stage() > _stage:
 			overlay.pop("ware", Txt.t("new_stage", [Txt.t("stage_%d" % sim.stage())]), true)
+			effect("stage")
 		_stage = sim.stage()
 	if now - _saved > 5:
 		save()
@@ -196,9 +224,11 @@ func _load() -> void:
 
 
 func start_over() -> void:
-	var lang: String = sim.s.lang
+	var keep := {}
+	for k in ["lang", "music", "sound"]:
+		keep[k] = sim.s[k]
 	sim.s = sim.fresh()
-	sim.s.lang = lang
+	sim.s.merge(keep, true)
 	_stage = 1
 	_count_visit(true)
 	save()
@@ -278,6 +308,8 @@ func spot_at(p: Vector2) -> String:
 
 func _tap(p: Vector2) -> void:
 	var id := spot_at(p)
+	if id != "" or ui.open_id != "":
+		sound.tap()
 	if id.begins_with("ship"):
 		tap_ship(int(id.right(1)))
 	elif id == "" or id == ui.open_id:
@@ -301,6 +333,7 @@ func tap_ship(i: int) -> void:
 	for g in o:
 		if ship.held.get(g, 0.0) < o[g]:
 			overlay.pop("ship%d" % i, Txt.t("more_needed", [Txt.t(g)]))
+			sound.play("no")
 			return
 
 

@@ -5,6 +5,7 @@ extends RefCounted
 
 signal sold(good: String, coins: float)
 signal researched(id: String)
+signal ship_docked(index: int)
 signal ship_loaded(index: int, coins: float, books: int)
 
 const SAVE_VERSION := 1
@@ -38,6 +39,7 @@ func fresh() -> Dictionary:
 		"res": {"done": [], "put": {}, "cur": "", "left": 0.0, "wants": {}, "day": "", "cuts": 0},
 		"chest": {"day": "", "free": 0, "ad": 0, "deco": []},
 		"got": [], "boost": 0.0, "pause": 0.0, "permit": false, "offer": 0.0, "last": 0.0, "qty": 1,
+		"music": 0.7, "sound": 0.8,
 		"lang": "", "stats": {"play": 0.0, "visits": 0, "days": [], "ships": 0, "chests": 0, "ads": {}, "total": 0.0},
 	}
 	for g in goods:
@@ -469,6 +471,7 @@ func _step_ship(i: int, dt: float) -> void:
 				if has("choice"):
 					ship.orders.append(_make_order())
 				_fill_from_stock(ship)
+				ship_docked.emit(i)
 		"dock":
 			if has("master") and ship.t >= b.ship.auto_delay:
 				load_ship(i)
@@ -748,7 +751,7 @@ func found_harbour() -> bool:
 	if not can_found():
 		return false
 	var f := fresh()
-	for k in ["chest", "got", "permit", "stats", "lang", "qty", "boost", "pause"]:
+	for k in ["chest", "got", "permit", "stats", "lang", "music", "sound", "qty", "boost", "pause"]:
 		f[k] = s[k]
 	f.harbours = s.harbours + 1
 	f.res.done = s.res.done

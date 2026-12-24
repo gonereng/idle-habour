@@ -53,6 +53,7 @@
  "stage_1": ["Fishing village", "Fischerdorf"], "stage_2": ["Hanseatic town", "Hansestadt"], "stage_3": ["Age of sail", "Zeit der Segler"], "new_stage": ["Your town is now: %s", "Deine Stadt ist jetzt: %s"],
  "found_new": ["Found a new harbour", "Neuen Hafen gründen"], "found_text": ["You start again in a new place. Coins, books, levels and buildings go back to zero. Research and decorations stay, and all income grows by 50%.", "Du fängst an einem neuen Ort an. Münzen, Bücher, Stufen und Gebäude gehen auf null. Forschung und Schmuck bleiben, und alle Einnahmen steigen um 50 %."],
  "found_need": ["This harbour must earn %s coins first. So far: %s", "Dieser Hafen muss erst %s Münzen verdienen. Bisher: %s"], "found_yes": ["Set sail", "Leinen los"], "cancel": ["Not now", "Jetzt nicht"], "harbour_n": ["Harbour %s", "Hafen %s"],
+ "music": ["Music", "Musik"], "sound": ["Sounds", "Geräusche"],
  "settings": ["Settings", "Einstellungen"], "language": ["Language: English", "Sprache: Deutsch"], "tools": ["Test tools", "Testwerkzeuge"],
  "skip1": ["Be away 1 hour", "1 Stunde weg"], "skip8": ["Be away 8 hours", "8 Stunden weg"], "new_day": ["New day for chest and ads", "Neuer Tag für Truhe und Werbung"], "gift": ["Gift: 1 h income, 10 books", "Geschenk: 1 h Einnahmen, 10 Bücher"], "reset": ["Start over", "Von vorn beginnen"], "reset_sure": ["Tap again to erase everything", "Nochmal tippen löscht alles"], "close": ["Close", "Schließen"],
  "stats": ["Played %s min, %s visits, %s ships", "Gespielt %s min, %s Besuche, %s Schiffe"],

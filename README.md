@@ -10,6 +10,7 @@ A calm idle game about a small Hanseatic harbour, made with Godot 4.7.2 for Andr
 | `src/map.gd`, `src/pen.gd` | The map and its placeholder art |
 | `src/ui.gd`, `src/overlay.gd` | Sheets and dialogs, labels on the map |
 | `src/main.gd` | Time, saving, camera and taps |
+| `src/sound.gd`, `audio/` | Music, ambience and sounds, made by `tools/make_audio.py` |
 | `src/ads.gd` | The only place that knows about ads. It shows a test window for now |
 
 ## Tools

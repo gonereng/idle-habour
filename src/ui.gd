@@ -121,6 +121,7 @@ func _button(text: String, act: Callable, style := "Button") -> Button:
 	b.theme_type_variation = style
 	b.custom_minimum_size = Vector2(0, 46)
 	b.focus_mode = FOCUS_NONE
+	b.pressed.connect(func(): main.sound.tap())
 	b.pressed.connect(act)
 	return b
 
@@ -179,6 +180,7 @@ func _build_hud() -> void:
 		var c: float = sim.take_goal()
 		if c > 0:
 			main.overlay.pop("ware", "+" + Txt.num(c), true)
+			main.sound.play("coins")
 			main.save()
 			refresh(), "Red")
 	_hud.goal.custom_minimum_size = Vector2(205, 46)
@@ -509,7 +511,10 @@ func _upgrade_row(k: String) -> void:
 	var col := _box(true, 1, [name, what, mile_row])
 	col.size_flags_horizontal = SIZE_EXPAND_FILL
 	var b := _button("", func():
+		var before: int = sim.level(k)
 		if sim.buy(k, sim.s.qty):
+			var doubled: bool = k not in ["ware", "pier"] and sim.milestone_mult(sim.level(k)) > sim.milestone_mult(before)
+			main.sound.play("build" if before == 0 else "double" if doubled else "buy")
 			main.overlay.pop(k.trim_suffix("_c"), Txt.t("level", [sim.level(k)]))
 			main.save()
 			refresh())
@@ -650,6 +655,7 @@ func _project_row(q: Dictionary, busy: bool) -> void:
 			sim.give_books(q.id)
 		else:
 			sim.start_research(q.id)
+		main.sound.play("book")
 		main.save()
 		refresh())
 	b.custom_minimum_size = Vector2(130, 54)
@@ -706,6 +712,7 @@ func _open_chest(kind: String) -> void:
 		parts.append(Txt.t("d_" + r.deco))
 	_found = Txt.t("found", [", ".join(parts)])
 	main.map.lid = 2.6
+	main.sound.play("chest")
 	main.save()
 	refresh()
 
@@ -757,6 +764,7 @@ func welcome(r: Dictionary) -> void:
 		var c: float = sim.collect_offer(times)
 		if c > 0:
 			main.overlay.pop("ware", "+" + Txt.num(c), true)
+			main.sound.play("coins")
 		box[0].close.call()
 		main.save()
 	parts.append(_wide(_button(Txt.t("double_ad"), func(): main.ads.show_ad("away", func(ok):
@@ -790,6 +798,7 @@ func found_dialog() -> void:
 			box[0].close.call()
 			show_sheet("")
 			sim.found_harbour()
+			main.sound.play("stage")
 			main.save(), "Red")))
 	else:
 		parts.append(_label(Txt.t("found_need", [Txt.num(sim.founding_target()), Txt.num(sim.s.total)]), 17, BRICK, bold))
@@ -810,6 +819,8 @@ func settings() -> void:
 			refresh()
 			settings(), "Plain")),
 	]
+	for q in ["music", "sound"]:
+		parts.append(_volume_row(q))
 	if OS.is_debug_build():   # never part of a store version
 		parts.append(_label(Txt.t("tools"), 17, INK, bold))
 		for q in [["skip1", main.come_back_test.bind(3600.0)], ["skip8", main.come_back_test.bind(28800.0)],
@@ -837,3 +848,41 @@ func settings() -> void:
 	parts.append(reset)
 	parts.append(_wide(_button(Txt.t("close"), func(): box[0].close.call())))
 	box.append(_dialog(Txt.t("settings"), parts))
+
+
+func _volume_row(key: String) -> Control:
+	var l := _label(Txt.t(key), 17, INK, bold, false)
+	l.custom_minimum_size.x = 92
+	var h := HSlider.new()
+	h.max_value = 1.0
+	h.step = 0.05
+	h.value = sim.s[key]
+	h.custom_minimum_size.y = 44
+	h.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.focus_mode = FOCUS_NONE
+	h.add_theme_stylebox_override("slider", _flat(TINT, 5, 0, 5))
+	for s in ["grabber_area", "grabber_area_highlight"]:
+		h.add_theme_stylebox_override(s, _flat(Color("#2f93a0"), 5, 0, 5))
+	for s in ["grabber", "grabber_highlight"]:
+		h.add_theme_icon_override(s, _knob())
+	h.value_changed.connect(func(v):
+		sim.s[key] = v
+		main.sound.set_volumes())
+	h.drag_ended.connect(func(_c):
+		if key == "sound":
+			main.sound.play("coins")   # lets the player hear the new level
+		main.save())
+	return _box(false, 8, [l, h])
+
+
+static var _knob_image: ImageTexture
+
+static func _knob() -> ImageTexture:
+	if _knob_image == null:
+		var img := Image.create_empty(28, 28, false, Image.FORMAT_RGBA8)
+		for x in 28:
+			for y in 28:
+				var d := Vector2(x - 13.5, y - 13.5).length()
+				img.set_pixel(x, y, Color(SEA, clampf(14.0 - d, 0, 1)))
+		_knob_image = ImageTexture.create_from_image(img)
+	return _knob_image
