@@ -20,6 +20,8 @@ var ads
 var overlay
 var cam := Vector2(15, 140)
 var zoom := 1.4
+var started := false             # false while the title screen is shown
+var _pending := {}               # what happened while away, shown after the title screen
 var _last := 0.0
 var _saved := 0.0
 var _stage := 1
@@ -68,6 +70,10 @@ func _ready() -> void:
 	sim.researched.connect(func(id): overlay.pop("scholar", Txt.t("res_done", [Txt.t("r_" + id)]), true))
 	sim.ship_loaded.connect(func(i, c, books):
 		overlay.pop("ship%d" % i, "+" + Txt.num(c) + (" " + Txt.t("and_book") if books else ""), true))
+	overlay.visible = false
+	cam = Vector2(60, 95)
+	zoom = 1.15
+	ui.show_title(sim.s.last > 0)
 	_stage = sim.stage()
 	_last = Time.get_unix_time_from_system()
 	var gap: float = _last - sim.s.last if sim.s.last > 0 else 0.0
@@ -75,7 +81,7 @@ func _ready() -> void:
 	if gap > AWAY_AFTER:
 		_come_back(gap)
 	elif sim.s.offer >= 1:
-		ui.welcome({"sec": 0.0, "capped": false, "books": 0, "done": ""})
+		_welcome({"sec": 0.0, "capped": false, "books": 0, "done": ""})
 
 
 func today() -> String:
@@ -125,8 +131,35 @@ func come_back_test(sec: float) -> void:
 func _come_back(sec: float) -> void:
 	var r: Dictionary = sim.come_back(sec)
 	if sim.s.offer >= 1 or r.done != "" or r.books > 0:
-		ui.welcome(r)
+		_welcome(r)
 	save()
+
+
+func _welcome(r: Dictionary) -> void:
+	if started:
+		ui.welcome(r)
+		return
+	if _pending:   # away twice before the player tapped start
+		r.sec += _pending.sec
+		r.books += _pending.books
+		r.capped = r.capped or _pending.capped
+		r.done = r.done if r.done != "" else _pending.done
+	_pending = r
+
+
+## Leaves the title screen.
+func start_game() -> void:
+	if started:
+		return
+	started = true
+	overlay.visible = true
+	ui.hide_title()
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "cam", Vector2(15, 140), .7)
+	tw.tween_property(self, "zoom", 1.4, .7)
+	if _pending:
+		ui.welcome(_pending)
+		_pending = {}
 
 
 func _notification(what: int) -> void:
@@ -189,6 +222,8 @@ func look_at_spot(id: String) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if not started:
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if _touches.is_empty():

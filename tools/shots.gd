@@ -30,6 +30,9 @@ func _run() -> void:
 	var s = main.sim
 	s.s.lang = "en"
 	main.Txt.setup("en")
+	await shot("0_title")
+	main.start_game()
+	await create_timer(1.0).timeout
 	await shot("1_start")
 	main.ui.show_sheet("fish")
 	await shot("2_fish_sheet")
@@ -72,4 +75,11 @@ func _run() -> void:
 	main.ui.back()
 	main.ui.show_sheet("chest")
 	await shot("9_chest_de")
+	main.ui.show_sheet("")
+	main.started = false
+	main.overlay.visible = false
+	main.cam = Vector2(60, 95)
+	main.zoom = 1.15
+	main.ui.show_title(true)
+	await shot("91_title_de")
 	quit()

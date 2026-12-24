@@ -39,6 +39,7 @@ var _live := []              # callables that refresh the open sheet
 var _found := ""
 var _dialogs := []
 var _tick := 0.0
+var _title: Control
 
 
 func _sim():
@@ -164,6 +165,7 @@ func _build_hud() -> void:
 	fade.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	fade.custom_minimum_size.y = 190
 	add_child(fade)
+	_hud.fade = fade
 	fade.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	_safe.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_safe.mouse_filter = MOUSE_FILTER_IGNORE
@@ -267,6 +269,80 @@ func goal_text(i: int) -> String:
 			var one: String = {"ships": "goal_ship1", "research": "goal_research1"}[g.id]
 			return Txt.t(one) if g.n == 1 else Txt.t("goal_" + g.id, [int(g.n)])
 	return Txt.t("goal_" + g.id)
+
+
+# ---------- title screen ----------
+
+## Lies over the running town, so the player sees their own harbour.
+func show_title(has_save: bool) -> void:
+	if _title:
+		_title.queue_free()
+	_hud.fade.visible = false
+	_safe.visible = false
+	_title = Control.new()
+	add_child(_title)
+	_title.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_title.mouse_filter = MOUSE_FILTER_STOP
+	for low in [false, true]:   # darker at the top and bottom, the town stays clear in between
+		var shade := TextureRect.new()
+		var g := GradientTexture2D.new()
+		g.gradient = Gradient.new()
+		g.gradient.colors = PackedColorArray([Color("#0a3540f0"), Color("#0a354000")])
+		g.fill_from = Vector2(0, 1 if low else 0)
+		g.fill_to = Vector2(0, 0 if low else 1)
+		shade.texture = g
+		shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shade.mouse_filter = MOUSE_FILTER_IGNORE
+		_title.add_child(shade)
+		shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		shade.anchor_top = .62 if low else 0.0
+		shade.anchor_bottom = 1.0 if low else .42
+	var name := _label(Txt.t("title"), 62, Color.WHITE, fancy, false)
+	var line := _label(Txt.t("tagline"), 19, Color("#e4f1f0"), null, false)
+	var parts := [name, line]
+	if has_save:
+		var place: String = Txt.t("stage_%d" % sim.stage())
+		if sim.s.harbours:
+			place += " · " + Txt.t("harbour_n", [sim.s.harbours + 1])
+		parts.append(_label(place, 17, Color("#ffe08a"), bold, false))
+	for l in parts:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var play := _button(Txt.t("continue" if has_save else "play"), main.start_game, "Red")
+	play.custom_minimum_size = Vector2(230, 62)
+	play.add_theme_font_size_override("font_size", 24)
+	play.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var lang := _button(Txt.t("other_lang"), func():
+		sim.s.lang = "en" if Txt.lang == 1 else "de"
+		Txt.setup(sim.s.lang)
+		main.save()
+		show_title(has_save), "Dark")
+	lang.custom_minimum_size = Vector2(120, 46)
+	lang.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var version := _label("Version " + str(ProjectSettings.get_setting("application/config/version")), 14, Color("#ffffffb0"), null, false)
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var gap := Control.new()
+	gap.size_flags_vertical = SIZE_EXPAND_FILL
+	gap.mouse_filter = MOUSE_FILTER_IGNORE
+	var frame := MarginContainer.new()
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	_title.add_child(frame)
+	frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	frame.add_theme_constant_override("margin_top", _safe.get_theme_constant("margin_top") + 60)
+	frame.add_theme_constant_override("margin_bottom", _safe.get_theme_constant("margin_bottom") + 14)
+	frame.add_child(_box(true, 12, [_box(true, 2, parts), gap, play, lang, version]))
+
+
+func hide_title() -> void:
+	_hud.fade.visible = true
+	_safe.visible = true
+	var t := _title
+	_title = null
+	t.mouse_filter = MOUSE_FILTER_IGNORE
+	for b in t.find_children("*", "Button", true, false):
+		b.mouse_filter = MOUSE_FILTER_IGNORE
+	var tw := t.create_tween()
+	tw.tween_property(t, "modulate:a", 0.0, .4)
+	tw.tween_callback(t.queue_free)
 
 
 # ---------- the sheet at the bottom ----------

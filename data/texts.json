@@ -1,5 +1,6 @@
 {
  "title": ["Harbour town", "Hafenstadt"],
+ "tagline": ["A small harbour with big plans", "Ein kleiner Hafen mit großen Plänen"], "play": ["Play", "Spielen"], "continue": ["Continue", "Weiterspielen"], "other_lang": ["Deutsch", "English"],
  "fish": ["Fish", "Fisch"], "plank": ["Planks", "Bretter"], "grain": ["Grain", "Getreide"], "bread": ["Bread", "Brot"],
  "barrel": ["Barrels", "Fässer"], "salt": ["Salted fish", "Salzfisch"], "wool": ["Wool", "Wolle"], "cloth": ["Cloth", "Tuch"],
  "b_fish": ["Fisher’s hut", "Fischerhütte"], "b_plank": ["Sawmill", "Sägewerk"], "b_grain": ["Farm", "Bauernhof"], "b_bread": ["Bakery", "Bäckerei"],

@@ -56,8 +56,14 @@ func _run() -> void:
 	for f in ["user://harbour.json", "user://harbour.json.bak"]:
 		DirAccess.remove_absolute(f)
 	await start()
-	main.sim.s.coins = 1000.0
 	main.Txt.setup("en")
+	main.ui.show_title(false)
+	await tap(spot("fish"))
+	check(not main.started and main.ui.open_id == "", "the town cannot be tapped behind the title")
+	await tap(button("Play").get_global_rect().get_center())
+	await create_timer(.6).timeout
+	check(main.started and main.ui._safe.visible, "the play button starts the game")
+	main.sim.s.coins = 1000.0
 	await tap(spot("fish"))
 	check(main.ui.open_id == "fish", "tap opens the fisher's hut")
 	await tap(button("+1 level").get_global_rect().get_center())
@@ -100,6 +106,11 @@ func _run() -> void:
 	f.close()
 	await start()
 	check(main.sim.s.goods.fish.lv == level and main.sim.s.books == 1, "the save survives a restart")
+	check(main.ui._dialogs.is_empty(), "welcome back waits for the title screen")
+	main.Txt.setup("en")
+	main.ui.show_title(true)
+	await tap(button("Continue").get_global_rect().get_center())
+	await create_timer(.6).timeout
 	check(main.sim.s.offer > 1000 and main.ui._dialogs.size() == 1, "two hours away: welcome back with coins")
 	var before: float = main.sim.s.coins
 	var offer: float = main.sim.s.offer
