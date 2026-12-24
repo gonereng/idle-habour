@@ -69,6 +69,9 @@ func _run() -> void:
 	main.cam = Vector2(120, 150)
 	await create_timer(.5).timeout
 	await shot("7_stage3_close")
+	s.s.pack = false
+	await shot("71_drawn_close")
+	s.s.pack = true
 	main.Txt.setup("de")
 	main.come_back_test(5 * 3600.0)
 	await shot("8_welcome_de")

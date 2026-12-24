@@ -41,6 +41,17 @@ const COAT := {
 	"barrel": ["#6b4a30", "#a93a2c"], "salt": ["#d8dfe2", "#6b4a7a"], "wool": ["#7c9a5a", "#efe6d0"], "cloth": ["#8e4a86", "#ffd45c"],
 }
 
+## Pictures of the art pack and the things only that look has: [picture, x, y, width]
+const PACK := ["house_fish", "house_plank", "house_grain", "house_bread", "house_barrel", "house_salt", "house_wool", "house_cloth",
+	"house_ware0", "house_ware1", "house_hut0", "house_hut1", "house_hut2", "house_brick0", "house_brick1", "house_brick2", "house_brick3", "house_brick4",
+	"house_slate0", "house_slate1", "house_slate2", "house_slate3", "house_slate4", "tower", "bush1", "bush2", "bush3", "fir2", "fir3",
+	"boulder1", "boulder2", "boulder3", "rock1", "rock2", "rock3", "rock4", "rock5", "reed1", "reed2", "reed3", "lantern", "wreck", "dolmen"]
+const NATURE := [["dolmen", -3.4, 4.0, 62], ["boulder1", -2.4, 1.0, 46], ["boulder3", 1.0, -4.6, 40], ["boulder2", -2.6, 9.6, 44], ["wreck", 6.35, 10.2, 36],
+	["rock1", 6.6, 9.4, 12], ["rock2", 6.75, 1.0, 14], ["rock4", 6.5, .6, 11], ["rock3", 6.6, -1.6, 13], ["rock5", 6.85, -1.2, 8], ["rock2", 6.3, 11.4, 14], ["rock4", 6.6, 8.7, 10],
+	["reed1", 7.05, 9.9, 19], ["reed2", 7.05, 7.35, 15], ["reed3", 7.2, -.4, 13], ["reed1", 7.1, -2.6, 19], ["reed2", 6.8, 12.0, 16],
+	["lantern", 4.65, 5.75, 17], ["lantern", 6.55, 5.55, 17], ["lantern", 2.3, 5.35, 17], ["lantern", 3.8, 5.45, 17], ["lantern", 4.9, 7.55, 17],
+	["bush2", 1.4, 5.0, 17], ["bush3", 4.75, 1.7, 14], ["bush1", 2.1, 7.6, 24], ["bush3", 5.0, 6.7, 12]]
+
 
 class Item extends Node2D:
 	var art: Callable
@@ -62,9 +73,11 @@ var _sky := Item.new()
 var _items := {}                     # name -> Item
 var _look := ""                      # what the static drawings show; they redraw when it changes
 var _walkers := []
+var _pics := {}
 
 
 func _ready() -> void:
+	_load_pack()
 	_ground.art = _draw_ground
 	_water.art = _draw_waves
 	_sky.art = _draw_gulls
@@ -76,6 +89,8 @@ func _ready() -> void:
 	_plant_trees()
 	for i in LOTS.size():
 		_add("lot%d" % i, LOTS[i][0] + LOTS[i][1] + .3, _draw_lot.bind(i))
+	for i in NATURE.size():
+		_add("nature%d" % i, NATURE[i][1] + NATURE[i][2], _draw_nature.bind(NATURE[i]))
 	_add("ware", 9.9, _draw_ware, true)
 	_add("scholar", 10.1, _draw_scholar, true)
 	_add("chest", 12.6, _draw_chest, true)
@@ -102,6 +117,7 @@ func _add(id: String, depth: float, art: Callable, live := false) -> void:
 	var it := Item.new()
 	it.art = art
 	it.live = live
+	it.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	it.position.y = depth * 16.0
 	_sorted.add_child(it)
 	_items[id] = it
@@ -112,7 +128,7 @@ func _process(dt: float) -> void:
 		return
 	time += dt
 	lid = maxf(0.0, lid - dt)
-	var look := "%d %d %d %s" % [sim.stage(), _houses(), sim.s.harbours, sim.s.chest.deco]
+	var look := "%d %d %d %s %s" % [sim.stage(), _houses(), sim.s.harbours, sim.s.chest.deco, _pack()]
 	if look != _look:
 		_look = look
 		_ground.queue_redraw()
@@ -253,7 +269,75 @@ func _plant_trees() -> void:
 			continue
 		var s := r.randf_range(.75, 1.25)
 		var kind := 0 if r.randf() < .55 else 1
-		_add("tree%d" % i, x + y, func(c): Pen.tree(c, Pen.iso(x, y), s, kind))
+		_add("tree%d" % i, x + y, func(c):
+			if _pack():
+				_pack_tree(c, Pen.iso(x, y), s, kind, i)
+			else:
+				Pen.tree(c, Pen.iso(x, y), s, kind))
+
+
+# ---------- art pack ----------
+
+## Pictures made by tools/make_pack_art.py. They are not in the repository; without them the game draws its own art.
+func _load_pack() -> void:
+	for id in PACK:
+		var path := "res://art/pack/%s.png" % id
+		if ResourceLoader.exists(path):
+			_pics[id] = load(path)
+
+
+## Where the name of a place hangs. The houses of the pack are taller.
+func tag(id: String) -> Array:
+	var q: Array = TAGS[id]
+	return [q[0], q[1], {"ware": 100, "scholar": 72, "plank": 68, "bread": 66, "barrel": 64, "cloth": 66, "wool": 54, "grain": 62}.get(id, q[2])] if _pack() else q
+
+
+func has_pack() -> bool:
+	return not _pics.is_empty()
+
+
+func _pack() -> bool:
+	return sim.s.pack and has_pack()
+
+
+## Draws a picture standing on the ground at `at` (its bottom centre), `width` map pixels wide.
+func _pic(c: CanvasItem, id: String, at: Vector2, width: float, flip := false) -> void:
+	var tex: Texture2D = _pics[id]
+	var size := Vector2(width, width * tex.get_height() / tex.get_width())
+	c.draw_texture_rect(tex, Rect2(at - Vector2(width / 2, size.y), Vector2(-size.x if flip else size.x, size.y)), false)
+
+
+func _house(c: CanvasItem, id: String, x: float, y: float, w: float, d: float, h: float, rh: float, wall: Array, roof: Array, o := {}) -> void:
+	if not _pack():
+		Pen.house(c, x, y, w, d, h, rh, wall, roof, o)
+		return
+	var a := Pen.iso(x + w / 2, y + d / 2) + Vector2(0, (w + d) * 7)
+	var wide := (w + d) * (23.0 if id.begins_with("brick") or id.begins_with("slate") else 25.5)
+	Pen.poly(c, [a + Vector2(-wide * .4, -1), a + Vector2(wide * .4, -1), a + Vector2(wide * .85, -wide * .32), a + Vector2(wide * .4, -wide * .5)], Color("#24402f45"))
+	_pic(c, "house_" + id, a, wide)
+
+
+## Trees of the pack are bushes on a trunk.
+func _pack_tree(c: CanvasItem, a: Vector2, s: float, kind: int, n: int) -> void:
+	Pen.ellipse(c, a + Vector2(8 * s, 0), 14 * s, 5 * s, Color("#24402f3d"))
+	var top := (13.0 if kind == 0 else 9.0) * s
+	c.draw_rect(Rect2(a.x - 2.6 * s, a.y - top, 5.2 * s, top + 1), Color("#3a2a22"))
+	c.draw_rect(Rect2(a.x - 1.5 * s, a.y - top, 3 * s, top), Color("#8a6748"))
+	if kind == 0:
+		_pic(c, "bush%d" % (2 + n % 2), a - Vector2(0, 8 * s), 27 * s, n % 4 < 2)
+	else:   # fir: three layers, smaller towards the top
+		for i in 3:
+			_pic(c, "fir%d" % (2 + (n + i) % 2), a - Vector2(0, (5 + i * 8) * s), (25 - i * 6.5) * s, (n + i) % 2 == 0)
+
+
+func _draw_nature(c: CanvasItem, q: Array) -> void:
+	if _pack():
+		var a := Pen.iso(q[1], q[2])
+		if q[0].begins_with("reed"):
+			pass
+		else:
+			Pen.ellipse(c, a + Vector2(q[3] * .12, -1), q[3] * .5, q[3] * .16, Color("#24402f3d"))
+		_pic(c, q[0], a + Vector2(0, 2), q[3])
 
 
 # ---------- buildings ----------
@@ -268,15 +352,15 @@ func _draw_lot(c: CanvasItem, i: int) -> void:
 	var x: float = LOTS[i][0] - .45
 	var y: float = LOTS[i][1] - .4
 	if sim.stage() == 1:
-		Pen.house(c, x, y, .9, .72, 11, 15, HUTS[i % 3], THATCH, {"win": [], "wl": [[.5, 3]]})
+		_house(c, "hut%d" % (i % 3), x, y, .9, .72, 11, 15, HUTS[i % 3], THATCH, {"win": [], "wl": [[.5, 3]]})
 	else:
 		var tall := 5 if sim.stage() == 3 else 0
-		Pen.house(c, x, y, .95, .75, 17 + i % 3 * 4 + tall, 17, HUES[(i + sim.s.harbours) % 5], SLATE if i % 4 == 2 else BRICK, {"step": true})
+		_house(c, ("slate%d" if i % 4 == 2 else "brick%d") % ((i + sim.s.harbours) % 5), x, y, .95, .75, 17 + i % 3 * 4 + tall, 17, HUES[(i + sim.s.harbours) % 5], SLATE if i % 4 == 2 else BRICK, {"step": true})
 
 
 func _draw_ware(c: CanvasItem) -> void:
 	var old: bool = sim.stage() == 1
-	Pen.house(c, 4.55, 3.5, 1.55, 1.25, 24 if old else 31, 24 if old else 29, ["#b98d5c", "#8a6238"] if old else ["#cf6350", "#a13f30"],
+	_house(c, "ware0" if old else "ware1", 4.55, 3.5, 1.55, 1.25, 24 if old else 31, 24 if old else 29, ["#b98d5c", "#8a6238"] if old else ["#cf6350", "#a13f30"],
 		THATCH if old else SLATE, {"step": not old, "win": [[.2, 12], [.8, 12], [.5, 28]] if old else [[.2, 12], [.8, 12], [.2, 28], [.5, 28], [.8, 28], [.5, 44]],
 		"wl": [[.2, 10], [.5, 10], [.8, 10]]})
 	var n := 0
@@ -308,10 +392,10 @@ func _draw_workshop(c: CanvasItem, g: String) -> void:
 	var fill: float = sim.s.goods[g].buf / sim.room(g)
 	match g:
 		"fish":
-			Pen.house(c, x, y, w, d, 15, 15, ["#8fb3bd", "#6b929f"], THATCH, {"win": [[.25, 6]], "wl": [[.5, 5]]})
+			_house(c, "fish", x, y, w, d, 15, 15, ["#8fb3bd", "#6b929f"], THATCH, {"win": [[.25, 6]], "wl": [[.5, 5]]})
 			Pen.pile(c, g, 5.05, 8.65, fill)
 		"plank":
-			Pen.house(c, x, y, w, d, 17, 17, ["#c08a52", "#96652f"], THATCH, {"win": [[.25, 7]], "wl": [[.3, 6], [.7, 6]]})
+			_house(c, "plank", x, y, w, d, 17, 17, ["#c08a52", "#96652f"], THATCH, {"win": [[.25, 7]], "wl": [[.3, 6], [.7, 6]]})
 			var a := Pen.iso(1.5, 4.05)
 			for i in 4:
 				c.draw_line(a + Vector2(-16 + i % 2 * 4, -2 - i * 4.5), a + Vector2(12 + i % 2 * 4, -2 - i * 4.5), Color("#8a5c34") if i % 2 else Color("#9c6b3f"), 5)
@@ -324,26 +408,26 @@ func _draw_workshop(c: CanvasItem, g: String) -> void:
 			Pen.poly(c, teeth, Color("#dfe7ea"))
 			c.draw_circle(at, 2, Color("#7c8a91"))
 		"grain":
-			Pen.house(c, x, y, w, d, 16, 18, ["#a9512f", "#823a20"], THATCH, {"win": [[.5, 18]], "wl": [[.5, 5]]})
+			_house(c, "grain", x, y, w, d, 16, 18, ["#a9512f", "#823a20"], THATCH, {"win": [[.5, 18]], "wl": [[.5, 5]]})
 			Pen.pile(c, g, .0, 7.4, fill)
 		"bread":
-			Pen.house(c, x, y, w, d, 18, 16, ["#f0dfba", "#cdb482"], ["#d07c3a", "#e59a58"], {"lit": true})
+			_house(c, "bread", x, y, w, d, 18, 16, ["#f0dfba", "#cdb482"], ["#d07c3a", "#e59a58"], {"lit": true})
 			_smoke(c, Pen.iso(2.8, 8.0, 40), _works(g))
 			Pen.pile(c, g, 2.7, 8.85, fill)
 		"barrel":
-			Pen.house(c, x, y, w, d, 17, 15, ["#a57a4c", "#7d5832"], SLATE, {"win": [[.25, 7]], "wl": [[.3, 6], [.7, 6]]})
+			_house(c, "barrel", x, y, w, d, 17, 15, ["#a57a4c", "#7d5832"], SLATE, {"win": [[.25, 7]], "wl": [[.3, 6], [.7, 6]]})
 			for i in roundi(clampf(fill, 0, 1) * 5):
 				var a := Pen.iso(2.15 + i * .3, 1.4)
 				Pen.icon(c, "barrel", a - Vector2(0, 6), 13)
 		"salt":
-			Pen.house(c, x, y, w, d, 17, 15, ["#dfe6e6", "#b3c1c4"], ["#8d6a86", "#a986a1"], {"win": [[.25, 7]], "wl": [[.3, 6], [.7, 6]]})
+			_house(c, "salt", x, y, w, d, 17, 15, ["#dfe6e6", "#b3c1c4"], ["#8d6a86", "#a986a1"], {"win": [[.25, 7]], "wl": [[.3, 6], [.7, 6]]})
 			_smoke(c, Pen.iso(5.7, 2, 38), _works(g))
 			Pen.pile(c, g, 5.55, 2.7, fill)
 		"wool":
-			Pen.house(c, x, y, w, d, 13, 15, ["#c9b48b", "#a08a5e"], THATCH, {"win": [], "wl": [[.5, 4]]})
+			_house(c, "wool", x, y, w, d, 13, 15, ["#c9b48b", "#a08a5e"], THATCH, {"win": [], "wl": [[.5, 4]]})
 			Pen.pile(c, g, 2.5, -1.6, fill)
 		"cloth":
-			Pen.house(c, x, y, w, d, 21, 18, ["#a9bccb", "#7f95a6"], BRICK, {"step": true})
+			_house(c, "cloth", x, y, w, d, 21, 18, ["#a9bccb", "#7f95a6"], BRICK, {"step": true})
 			for i in 3:   # cloth on the line
 				var a := Pen.iso(4.95 + i * .36, .0, 16)
 				var s := sin(time * 2 + i) * 1.5
@@ -364,6 +448,11 @@ func _site(c: CanvasItem, x: float, y: float, w: float, d: float, open: bool) ->
 		Pen.poly(c, pts, Color("#c7a468"))
 		for p in pts:
 			c.draw_rect(Rect2(p - Vector2(1.5, 10), Vector2(3, 10)), Color("#7a5230"))
+		return
+	if _pack():
+		Pen.poly(c, pts, Color("#7f9a55"))
+		_pic(c, "boulder2", Pen.iso(x + w * .4, y + d * .4) + Vector2(0, 4), 34)
+		_pic(c, "bush1", Pen.iso(x + w * .8, y + d * .55) + Vector2(0, 7), 26)
 		return
 	# locked: old walls, overgrown
 	Pen.poly(c, pts, Color("#7f9a55"))
@@ -415,6 +504,15 @@ func _smoke(c: CanvasItem, a: Vector2, on: bool) -> void:
 
 func _draw_scholar(c: CanvasItem) -> void:
 	var on: bool = sim.s.res.cur != ""
+	if _pack():
+		var b := Pen.iso(3.45, 6.35) + Vector2(0, 8)
+		Pen.ellipse(c, b + Vector2(12, -5), 38, 11, Color("#24402f45"))
+		_pic(c, "tower", b, 64)
+		if on:
+			for i in 3:
+				var u := fmod(time * .35 + i / 3.0, 1.0)
+				c.draw_circle(b + Vector2(sin(u * 7 + i * 2) * 12, -68 - u * 22), 2.2, Color(1, .88, .6, 1 - u))
+		return
 	Pen.house(c, 3.05, 5.85, 1.05, .8, 20, 18, ["#e9dfc6", "#c4b38f"], ["#3f6b8c", "#6d97b3"], {"lit": on, "win": [[.22, 10], [.78, 10], [.5, 24]]})
 	var a := Pen.iso(3.2, 6.75)
 	c.draw_rect(Rect2(a.x - 9, a.y - 46, 18, 44), Color("#e9dfc6"))

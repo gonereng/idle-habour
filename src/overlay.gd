@@ -77,7 +77,7 @@ func _spot(sim, id: String) -> void:
 		for s in sim.s.ships:
 			t = minf(t, sim.ship_wait() / sim.pace() - s.t)
 		name = Txt.t("next_ship", [maxi(1, ceili(t))])
-	var q: Array = Map.TAGS[id]
+	var q: Array = main.map.tag(id)
 	var at: Vector2 = main.to_screen(q[0], q[1], q[2])
 	var w := bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + (32 if icon else 14)
 	var r := Rect2(at - Vector2(w / 2, 11), Vector2(w, 22))

@@ -39,7 +39,7 @@ func fresh() -> Dictionary:
 		"res": {"done": [], "put": {}, "cur": "", "left": 0.0, "wants": {}, "day": "", "cuts": 0},
 		"chest": {"day": "", "free": 0, "ad": 0, "deco": []},
 		"got": [], "boost": 0.0, "pause": 0.0, "permit": false, "offer": 0.0, "last": 0.0, "qty": 1,
-		"music": 0.7, "sound": 0.8,
+		"music": 0.7, "sound": 0.8, "pack": true,
 		"lang": "", "stats": {"play": 0.0, "visits": 0, "days": [], "ships": 0, "chests": 0, "ads": {}, "total": 0.0},
 	}
 	for g in goods:
@@ -751,7 +751,7 @@ func found_harbour() -> bool:
 	if not can_found():
 		return false
 	var f := fresh()
-	for k in ["chest", "got", "permit", "stats", "lang", "music", "sound", "qty", "boost", "pause"]:
+	for k in ["chest", "got", "permit", "stats", "lang", "music", "sound", "pack", "qty", "boost", "pause"]:
 		f[k] = s[k]
 	f.harbours = s.harbours + 1
 	f.res.done = s.res.done

@@ -225,7 +225,7 @@ func _load() -> void:
 
 func start_over() -> void:
 	var keep := {}
-	for k in ["lang", "music", "sound"]:
+	for k in ["lang", "music", "sound", "pack"]:
 		keep[k] = sim.s[k]
 	sim.s = sim.fresh()
 	sim.s.merge(keep, true)

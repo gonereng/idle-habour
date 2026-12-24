@@ -823,6 +823,11 @@ func settings() -> void:
 		parts.append(_volume_row(q))
 	if OS.is_debug_build():   # never part of a store version
 		parts.append(_label(Txt.t("tools"), 17, INK, bold))
+		if main.map.has_pack():
+			parts.append(_wide(_button(Txt.t("look_pack" if sim.s.pack else "look_drawn"), func():
+				sim.s.pack = not sim.s.pack
+				main.save()
+				box[0].close.call(), "Plain")))
 		for q in [["skip1", main.come_back_test.bind(3600.0)], ["skip8", main.come_back_test.bind(28800.0)],
 				["new_day", func():
 					sim.s.chest.day = ""

@@ -1,3 +1,5 @@
 .godot/
 build/
 *.tmp
+# The licence of the art pack does not allow passing its files on. See tools/make_pack_art.py
+art/pack/
