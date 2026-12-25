@@ -51,7 +51,30 @@ func _init() -> void:
 	check(not a.buy("grain"), "farm needs research")
 	check(not a.buy("plank"), "not enough coins")
 	a.s.coins = 300.0
-	check(a.buy("plank") and a.s.coins == 0.0 and a.level("plank") == 1, "build the sawmill")
+	check(a.buy("plank") and a.s.coins == 0.0 and a.level("plank") == 0 and a.busy("plank"), "the sawmill is paid and under construction")
+	a._build(2.9)
+	check(a.level("plank") == 0, "not finished before 3 seconds")
+	a._build(0.2)
+	check(a.level("plank") == 1 and not a.busy("plank"), "build the sawmill")
+	var bt = town()
+	bt.s.coins = 1e9
+	check(near(bt.build_sec("fish", 1), 3) and near(bt.build_sec("fish", 2), 6) and near(bt.build_sec("fish", 50), 150), "later levels take longer")
+	check(bt.buy("fish", 10) and near(bt.job_left("fish"), 165), "ten levels are ordered at once")
+	var rest: float = bt.s.coins
+	check(not bt.buy("fish") and bt.s.coins == rest, "no second order while building, and nothing is charged")
+	bt._build(9.5)
+	check(bt.level("fish") == 3 and near(bt.job_left("fish"), 155.5), "the levels arrive one by one")
+	check(bt.buy("fish_c") and bt.level("fish_c") == 2 and bt.buy("ware") and bt.busy("ware"), "carriers come at once, other buildings build at the same time")
+	var bu = town()
+	check(bu.from_json(bt.to_json(0.0)) and bu.s.jobs.fish.n is int and near(bu.job_left("fish"), 155.5), "a building site survives saving")
+	bt.s.goods.fish.car_lv = 40   # enough carriers, so that levels count
+	var idle: float = bt.flow() * 3600 * bt.away_rate()
+	bt.come_back(3600.0)
+	check(bt.level("fish") == 11 and bt.level("ware") == 2 and bt.s.jobs.is_empty(), "building goes on while away")
+	check(bt.s.offer > idle, "finished levels raise the income while away")
+	bu.s.boost = 60.0
+	bu.step(1.0)
+	check(near(bu.job_left("fish"), 153.5), "double speed also helps the builders")
 	a.s.coins = 1000.0
 	var d: Dictionary = a.deal("fish", 0)
 	check(d.cost <= 1000.0 and d.cost + a.cost_at("fish", 1 + d.n) > 1000.0, "max buys as many as possible")

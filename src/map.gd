@@ -368,6 +368,8 @@ func _draw_ware(c: CanvasItem) -> void:
 		if sim.s.goods[g].lv > 0 and sim.s.goods[g].stock > 1 and n < 2:
 			Pen.pile(c, g, [4.75, 6.15][n], [5.15, 5.3][n], sim.s.goods[g].stock / sim.keep_of(g))
 			n += 1
+	if sim.busy("ware"):
+		_scaffold(c, 4.55, 3.5, 1.55, 1.25)
 
 
 const SITES := {"plank": [1.35, 2.7, 1.35, .95], "grain": [-.6, 6.3, 1.1, .85], "bread": [2.5, 7.7, 1.1, .9], "barrel": [2.0, .2, 1.15, .9],
@@ -375,6 +377,37 @@ const SITES := {"plank": [1.35, 2.7, 1.35, .95], "grain": [-.6, 6.3, 1.1, .85], 
 
 
 func _draw_workshop(c: CanvasItem, g: String) -> void:
+	_workshop(c, g)
+	if sim.busy(g):
+		var q: Array = SITES[g]
+		_scaffold(c, q[0], q[1], q[2], q[3])
+
+
+## Poles, planks and a swinging hammer in front of a building the builders are working on.
+func _scaffold(c: CanvasItem, x: float, y: float, w: float, d: float) -> void:
+	var a := Pen.iso(x + w / 2, y + d / 2) + Vector2(0, (w + d) * 7 + 3)
+	var half := (w + d) * 13.0
+	var high := (w + d) * 19.0
+	for i in 2:
+		var z := high * (.42 + i * .42)
+		c.draw_line(a + Vector2(-half, -z), a + Vector2(half, -z), Color("#3a2a22"), 5)
+		c.draw_line(a + Vector2(-half + 1, -z), a + Vector2(half - 1, -z), Color("#d9a866"), 3)
+	c.draw_line(a + Vector2(-half, 0), a + Vector2(0, -high * .42), Color("#8a6238"), 1.6)
+	for u in [-1.0, 0.0, 1.0]:
+		c.draw_line(a + Vector2(half * u, 1), a + Vector2(half * u, -high), Color("#3a2a22"), 4)
+		c.draw_line(a + Vector2(half * u, 0), a + Vector2(half * u, -high + 1), Color("#b07c48"), 2.2)
+	var hit := absf(sin(time * 5))
+	var at := a + Vector2(half * .5, -high * .42 - 3)
+	c.draw_set_transform(at - Vector2(0, c.position.y), -1.1 * hit)
+	c.draw_line(Vector2.ZERO, Vector2(0, -13), Color("#6b4a30"), 2.4)
+	c.draw_rect(Rect2(-5, -17, 10, 5), Color("#5d6b73"))
+	c.draw_set_transform(Vector2(0, -c.position.y))
+	if hit < .3:
+		for i in 3:
+			c.draw_circle(at + Vector2(-9 + i * 4, -13 - i * 2), 1.6, Color(1, .88, .54, 1 - hit * 3))
+
+
+func _workshop(c: CanvasItem, g: String) -> void:
 	var q: Array = SITES[g]
 	var x: float = q[0]
 	var y: float = q[1]

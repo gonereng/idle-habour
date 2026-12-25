@@ -3,6 +3,7 @@
   "milestones": [10, 25, 50, 75, 100, 150, 200],
   "level_cost_share": 0.45,
   "carrier_cost_share": 0.6,
+  "build_time": {"first": 3, "power": 1.0},
   "room_loads": 2.5,
   "goods_order": ["fish", "plank", "grain", "wool", "barrel", "bread", "salt", "cloth"],
   "goods": {

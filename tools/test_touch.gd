@@ -67,7 +67,10 @@ func _run() -> void:
 	await tap(spot("fish"))
 	check(main.ui.open_id == "fish", "tap opens the fisher's hut")
 	await tap(button("+1 level").get_global_rect().get_center())
-	check(main.sim.s.goods.fish.lv == 2, "tap on the button buys a level")
+	check(main.sim.s.goods.fish.lv == 1 and main.sim.busy("fish") and main.sim.s.coins < 1000, "tap on the button starts building")
+	check(button("Building") != null and button("Building").disabled, "the button shows the building time")
+	await create_timer(3.2).timeout
+	check(main.sim.s.goods.fish.lv == 2 and not main.sim.busy("fish"), "the level is finished after 3 seconds")
 	check(main.sound._last.has("buy") and main.sound._sea.playing, "buying makes its own sound over the ambience")
 	var cam: Vector2 = main.cam
 	await tap(button("+1 level").get_global_rect().position + Vector2(-60, 5))

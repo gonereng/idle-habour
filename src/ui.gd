@@ -508,14 +508,17 @@ func _upgrade_row(k: String) -> void:
 	var bar := _bar()
 	var mile := _label("", 14, SOFT, null, false)
 	var mile_row := _box(false, 8, [bar, mile])
-	var col := _box(true, 1, [name, what, mile_row])
+	var job_bar := _bar()
+	var job := _label("", 14, SOFT, null, false)
+	var col := _box(true, 1, [name, what, mile_row, _box(false, 8, [job_bar, job])])
 	col.size_flags_horizontal = SIZE_EXPAND_FILL
 	var b := _button("", func():
 		var before: int = sim.level(k)
 		if sim.buy(k, sim.s.qty):
 			var doubled: bool = k not in ["ware", "pier"] and sim.milestone_mult(sim.level(k)) > sim.milestone_mult(before)
-			main.sound.play("build" if before == 0 else "double" if doubled else "buy")
-			main.overlay.pop(k.trim_suffix("_c"), Txt.t("level", [sim.level(k)]))
+			main.sound.play("double" if doubled else "buy")
+			if carrier:
+				main.overlay.pop(k.trim_suffix("_c"), Txt.t("level", [sim.level(k)]))
 			main.save()
 			refresh())
 	b.custom_minimum_size = Vector2(122, 54)
@@ -535,6 +538,17 @@ func _upgrade_row(k: String) -> void:
 					from = m
 			bar.value = (lv - from) / (next - from)
 			mile.text = Txt.t("doubles_at", [next])
+		job.visible = not carrier
+		job_bar.visible = sim.busy(k)
+		if sim.busy(k):
+			var left: float = sim.s.jobs[k].left
+			var clock := Txt.clock(left / sim.pace())
+			job_bar.value = 1.0 - left / sim.build_sec(k, lv)
+			job.text = Txt.t("next_level", [lv + 1, clock]) if lv else Txt.t("first_level", [clock])
+			b.text = Txt.t("building") + "\n" + Txt.clock(sim.job_left(k) / sim.pace())
+			b.disabled = true
+			return
+		job.text = Txt.t("takes", [Txt.clock(sim.build_sum(k, lv, d.n) / sim.pace())])
 		b.text = Txt.num(ceilf(d.cost)) + "\n" + (Txt.t("build") if lv == 0 else Txt.t("plus_level" if d.n == 1 else "plus_levels", [d.n]))
 		b.disabled = sim.s.coins < d.cost)
 

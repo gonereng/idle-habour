@@ -19,6 +19,8 @@ func _init() -> void:
 	var days := int(a[0]) if a.size() > 0 else 10
 	var ads := a.size() > 1 and a[1] == "ads"
 	sim = Sim.new(Sim.load_balance())
+	if a.size() > 3:   # try another curve
+		sim.b.build_time.power = float(a[3])
 	sim.rng.seed = int(a[2]) if a.size() > 2 else 1
 	sim.researched.connect(func(id): note("research  " + id))
 	var last := 0.0
@@ -42,6 +44,8 @@ func _init() -> void:
 				if t >= next:
 					next += 1.0
 					act(str(day), ads)
+					if t > VISIT_SEC - 2.0:
+						queue_up()
 				if sim.stage() != stage:
 					stage = sim.stage()
 					note("STAGE     %d" % stage)
@@ -86,11 +90,21 @@ func act(day: String, ads: bool) -> void:
 			break
 
 
+## Before leaving, the player gives every building something to do.
+func queue_up() -> void:
+	for g in sim.goods:
+		if sim.s.goods[g].lv > 0 and not sim.busy(g):
+			for n in range(10, 0, -1):
+				if sim.deal(g, n).cost <= sim.s.coins * .5:
+					sim.buy(g, n)
+					break
+
+
 ## Buys whatever pays for itself fastest, like an attentive player would.
 func shop(save_for: float) -> bool:
 	var budget: float = sim.s.coins - save_for
 	for g in sim.goods:
-		if sim.is_open(g) and sim.s.goods[g].lv == 0:
+		if sim.is_open(g) and sim.s.goods[g].lv == 0 and not sim.busy(g):
 			if budget >= sim.cost_at(g, 0):
 				note("built     " + g)
 				return sim.buy(g)
@@ -101,6 +115,8 @@ func shop(save_for: float) -> bool:
 		if sim.s.goods[g].lv == 0:
 			continue
 		var k: String = g if sim.prod(g) <= sim.haul(g) else g + "_c"
+		if sim.busy(k):
+			continue
 		var c: float = sim.cost_at(k, sim.level(k))
 		if c > budget:
 			continue
@@ -112,6 +128,6 @@ func shop(save_for: float) -> bool:
 			score = v
 			best = k
 	for k in ["ware", "pier"]:
-		if sim.level(k) < 12 and sim.cost_at(k, sim.level(k)) < budget * 0.15:
+		if not sim.busy(k) and sim.level(k) < 12 and sim.cost_at(k, sim.level(k)) < budget * 0.15:
 			best = k
 	return best != "" and sim.buy(best)

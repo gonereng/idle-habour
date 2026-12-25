@@ -4,6 +4,7 @@ extends RefCounted
 ## Numbers come from data/balance.json.
 
 signal sold(good: String, coins: float)
+signal upgraded(key: String, level: int)     # one level of a building is finished
 signal researched(id: String)
 signal ship_docked(index: int)
 signal ship_loaded(index: int, coins: float, books: int)
@@ -36,6 +37,7 @@ func fresh() -> Dictionary:
 	var d := {
 		"v": SAVE_VERSION, "coins": 0.0, "total": 0.0, "harbours": 0, "guild": 0,
 		"ware": 1, "pier": 1, "books": 0, "goods": {}, "ships": [_new_ship()], "ship_n": 0,
+		"jobs": {},   # building -> {n: levels still to build, left: seconds until the next one}
 		"res": {"done": [], "put": {}, "cur": "", "left": 0.0, "wants": {}, "day": "", "cuts": 0},
 		"chest": {"day": "", "free": 0, "ad": 0, "deco": []},
 		"got": [], "boost": 0.0, "pause": 0.0, "permit": false, "offer": 0.0, "last": 0.0, "qty": 1,
@@ -71,6 +73,8 @@ func from_json(text: String) -> bool:
 	s = _merge(fresh(), d)
 	for ship in s.ships:
 		ship.pick = int(ship.pick)
+	for job in s.jobs.values():
+		job.n = int(job.n)
 	return true
 
 
@@ -279,14 +283,57 @@ func deal(k: String, qty: int) -> Dictionary:
 	return {"n": n, "cost": cost}
 
 
+## Seconds for building one level on top of level `lv`. Carriers are hired at once.
+func build_sec(k: String, lv: int) -> float:
+	return 0.0 if k.ends_with("_c") else b.build_time.first * pow(maxi(1, lv), b.build_time.power)
+
+
+func build_sum(k: String, lv: int, n: int) -> float:
+	var sum := 0.0
+	for i in n:
+		sum += build_sec(k, lv + i)
+	return sum
+
+
+func busy(k: String) -> bool:
+	return s.jobs.has(k)
+
+
+## Seconds until everything ordered for this building is finished.
+func job_left(k: String) -> float:
+	return s.jobs[k].left + build_sum(k, level(k) + 1, s.jobs[k].n - 1) if busy(k) else 0.0
+
+
+## The builders of every building work at the same time, level by level.
+func _build(sec: float, quiet := false) -> void:
+	for k in s.jobs.keys():
+		var job: Dictionary = s.jobs[k]
+		job.left -= sec
+		while job.left <= 0.0:
+			_add_levels(k, 1)
+			job.n -= 1
+			if job.n > 0:
+				job.left += build_sec(k, level(k))
+			else:
+				s.jobs.erase(k)
+			if not quiet:
+				upgraded.emit(k, level(k))
+			if job.n <= 0:
+				break
+
+
+## Pays at once; the levels of a building follow one by one.
 func buy(k: String, qty := 1) -> bool:
-	if not can_use(k):
+	if not can_use(k) or busy(k):
 		return false
 	var d := deal(k, qty)
 	if s.coins < d.cost:
 		return false
 	s.coins -= d.cost
-	_add_levels(k, d.n)
+	if k.ends_with("_c"):
+		_add_levels(k, d.n)
+	else:
+		s.jobs[k] = {"n": d.n, "left": build_sec(k, level(k))}
 	return true
 
 
@@ -536,6 +583,7 @@ func step(dt: float) -> void:
 		if s.goods[g].lv > 0:
 			_step_good(g, dt, p)
 	_study(dt)
+	_build(dt * p)
 	for i in s.ships.size():
 		_step_ship(i, dt)
 
@@ -584,7 +632,17 @@ func come_back(sec: float) -> Dictionary:
 	var counted := minf(sec, away_limit())
 	var out := {"sec": sec, "capped": sec > away_limit(), "books": 0, "done": ""}
 	var r := rates()
-	s.offer += flow() * counted * away_rate()
+	# Every finished level raises the income for the rest of the time away.
+	var gone := 0.0
+	while gone < counted and not s.jobs.is_empty():
+		var part := counted - gone
+		for job in s.jobs.values():
+			part = minf(part, maxf(job.left, 0.01))
+		s.offer += flow() * part * away_rate()
+		_build(part, true)
+		gone += part
+	s.offer += flow() * (counted - gone) * away_rate()
+	_build(sec - counted, true)
 	if has("master"):
 		out.books = add_books(int(counted / b.books.away_seconds))
 	# Deliveries for research go on while away, at the same reduced pace as the income.

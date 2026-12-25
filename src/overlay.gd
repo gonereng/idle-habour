@@ -77,6 +77,8 @@ func _spot(sim, id: String) -> void:
 		for s in sim.s.ships:
 			t = minf(t, sim.ship_wait() / sim.pace() - s.t)
 		name = Txt.t("next_ship", [maxi(1, ceili(t))])
+	if sim.busy(id) and color != RED:
+		name += " " + Txt.clock(sim.job_left(id) / sim.pace())
 	var q: Array = main.map.tag(id)
 	var at: Vector2 = main.to_screen(q[0], q[1], q[2])
 	var w := bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + (32 if icon else 14)
@@ -85,6 +87,10 @@ func _spot(sim, id: String) -> void:
 		return
 	_plate(r, color)
 	draw_string(bold, r.position + Vector2(7, 16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+	if sim.busy(id):   # progress of the level being built
+		var done := clampf(1.0 - sim.s.jobs[id].left / sim.build_sec(id, sim.level(id)), 0, 1)
+		draw_rect(Rect2(r.position.x + 7, r.end.y - 4, w - 14, 2), Color("#ffffff40"))
+		draw_rect(Rect2(r.position.x + 7, r.end.y - 4, (w - 14) * done, 2), Color("#ffd45c"))
 	if icon:
 		Pen.icon(self, icon, Vector2(r.end.x - 12, at.y), 16)
 	hits.append([r.grow(6), id])

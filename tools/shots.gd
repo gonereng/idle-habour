@@ -36,6 +36,13 @@ func _run() -> void:
 	await shot("1_start")
 	main.ui.show_sheet("fish")
 	await shot("2_fish_sheet")
+	s.s.coins = 500.0
+	s.buy("fish")
+	s.buy("ware")
+	s.buy("plank")
+	await create_timer(1.2).timeout
+	await shot("21_building")
+	s.s.coins = 0.0
 	main.ui.show_sheet("grain")
 	await shot("3_locked")
 	# a town in stage 2

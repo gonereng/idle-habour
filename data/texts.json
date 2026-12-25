@@ -9,6 +9,7 @@
  "scholar": ["Scholar", "Gelehrter"], "chest": ["Chest", "Truhe"],
  "carrier": ["Carrier", "Träger"],
  "level": ["level %s", "Stufe %s"], "not_built": ["Not built yet", "Noch nicht gebaut"], "build": ["Build", "Bauen"],
+ "takes": ["Takes %s", "Dauert %s"], "next_level": ["Level %s in %s", "Stufe %s in %s"], "first_level": ["Ready in %s", "Fertig in %s"], "building": ["Building", "Im Bau"],
  "plus_level": ["+%s level", "+%s Stufe"], "plus_levels": ["+%s levels", "+%s Stufen"], "max": ["Max", "Max"],
  "doubles_at": ["doubles at %s", "doppelt ab %s"],
  "makes": ["Makes %s a second", "Schafft %s pro Sekunde"], "makes_from": ["Makes %s a second from %s", "Schafft %s pro Sekunde aus %s"],

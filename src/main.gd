@@ -72,6 +72,7 @@ func _ready() -> void:
 	ads.ui = ui
 	add_child(ads)
 	sim.sold.connect(func(_g, c): overlay.pop("ware", "+" + Txt.num(maxf(1, c))))
+	sim.upgraded.connect(_upgraded)
 	sim.researched.connect(func(id):
 		overlay.pop("scholar", Txt.t("res_done", [Txt.t("r_" + id)]), true)
 		effect("research"))
@@ -91,6 +92,12 @@ func _ready() -> void:
 		_come_back(gap)
 	elif sim.s.offer >= 1:
 		_welcome({"sec": 0.0, "capped": false, "books": 0, "done": ""})
+
+
+func _upgraded(k: String, lv: int) -> void:
+	overlay.pop(k, Txt.t("level", [lv]), lv == 1)
+	var doubled: bool = k not in ["ware", "pier"] and sim.milestone_mult(lv) > sim.milestone_mult(lv - 1)
+	effect("build" if lv == 1 else "double" if doubled else "buy", 0.0 if lv == 1 or doubled else -9.0)
 
 
 ## Sounds of the town stay silent behind the title screen.
@@ -352,5 +359,5 @@ func can_buy(id: String) -> bool:
 				var need: int = int(q.books) - sim.books_in(q.id)
 				return sim.can_start(q.id) or (need > 0 and (sim.s.books >= need or sim.s.books >= sim.shelf())))
 		"ware", "pier":
-			return sim.s.coins >= sim.cost_at(id, sim.level(id))
-	return [id, id + "_c"].any(func(k): return sim.can_use(k) and sim.s.coins >= sim.cost_at(k, sim.level(k)))
+			return not sim.busy(id) and sim.s.coins >= sim.cost_at(id, sim.level(id))
+	return [id, id + "_c"].any(func(k): return sim.can_use(k) and not sim.busy(k) and sim.s.coins >= sim.cost_at(k, sim.level(k)))
